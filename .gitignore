@@ -1,0 +1,17 @@
+.idea
+.git
+__pycache__
+eview_env
+.DS_Store
+eview
+eview_service.tar
+eview-service.log
+sqlalchemy.log
+/venv/
+/.venv/
+.env
+*.tar
+.conda
+/eview-service.tar
+*.tar
+.gitignore

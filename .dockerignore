@@ -1,0 +1,12 @@
+.idea
+.git
+__pycache__
+.DS_Store
+*.log
+scratch.py
+settings.json
+.conda
+.env
+venv
+.gitignore
+*.tar

@@ -1,0 +1,24 @@
+env: PROD
+log_level: INFO
+appname: eview-service2
+appversion: v3.0.0
+apptargetport: 8000
+appport: 8000
+namespace: eview
+replicas: 1
+image:
+  name: eview-service
+  tag: v3.0.0
+secrets:
+  db_host_name: eview-postgres-postgresql-primary
+  db_name: speedtest
+  db_password: V3r1z0n_0n3!
+  db_port: 5432
+  db_username: ics
+  db_drivername: postgresql+asyncpg
+  db_ssl: require
+  allowed_origins: http://localhost:8888,http://localhost:2000,https://eview.verizon.com,https://eview.verizon.net
+  access_token_exipry_minutes: 120
+  ldap_server: uswin.ad.vzwcorp.com
+  ldab_user_dn_query: "DC=uswin,DC=ad,DC=vzwcorp,DC=com"
+  ldap_cert_file_location: /opt/ad.crt

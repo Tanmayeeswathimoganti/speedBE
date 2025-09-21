@@ -1,0 +1,9 @@
+apiVersion: v2
+appVersion: 2.0.0
+description: eView-service
+keywords:
+- eview
+maintainers:
+- name: ics
+name: eview-service
+version: 0.1.0

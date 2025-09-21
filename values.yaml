@@ -1,0 +1,4 @@
+image:
+  name: default
+  tag: default
+  imagePullPolicy: Never
