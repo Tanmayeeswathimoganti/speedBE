@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: {{ .Values.appname }}
+    version: {{ .Values.appversion }}
+  name: {{ .Values.appname }}
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    app: {{ .Values.appname }}
+    version: {{ .Values.appversion }}
+  internalTrafficPolicy: Cluster
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack
+  ports:
+    - port: {{ .Values.appport }}
+      protocol: TCP
+      targetPort:  {{ .Values.apptargetport }}
+  sessionAffinity: None
+  type: ClusterIP
