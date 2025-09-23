@@ -20,7 +20,9 @@ stack_trace = traceback.format_exc()
 def get_count_query(table_name: str = None, userId: int = 0):
     try:
         if table_name == "permission":
-            return select(func.count()).select_from(Permissions)
+            from app.models_definitions.users import Users
+            from sqlalchemy import text
+            return text("SELECT COUNT(*) FROM user_permissions")
         if table_name == "roleMaintainer":
             return (
                 select(func.count(func.distinct(TeamRoleMap.role_id)))
@@ -113,29 +115,14 @@ def get_permission_distribution_query(
 ):
 
     try:
-        query = (
-            select(
-                Permissions.id.label("permissionId"),
-                Permissions.permission_name.label("permissionName"),
-                Permissions.description,
-                Permissions.risk_level.label("riskLevel"),
-                Permissions.category,
-                Permissions.status,
-                Permissions.updated_dt.label("updatedAt"),
-                Permissions.updated_dt.label("createdAt"),
-                func.coalesce(role_counts.c.role_count, 0).label("totalAssignedRoles"),
-                func.coalesce(team_counts.c.team_count, 0).label("totalAssignedTeams"),
-                func.coalesce(user_counts.c.user_count, 0).label("totalAssignedUsers"),
-            )
-            .outerjoin(role_counts, Permissions.id == role_counts.c.permission_id)
-            .outerjoin(team_counts, Permissions.id == team_counts.c.permission_id)
-            .outerjoin(user_counts, Permissions.id == user_counts.c.permission_id)     
-        )
-        
-        if role == "maintainer":
-            query = query.where(Permissions.id.in_(permissionId))
-            
-        return query.offset(skip).limit(page_size)
+        from sqlalchemy import text
+        return text(
+            "SELECT id as permissionId, permission_name as permissionName, description, "
+            "risk_level as riskLevel, category, status, updated_dt as updatedAt, "
+            "updated_dt as createdAt, 0 as totalAssignedRoles, 0 as totalAssignedTeams, "
+            "0 as totalAssignedUsers FROM user_permissions "
+            "ORDER BY updated_dt DESC LIMIT :page_size OFFSET :skip"
+        ).bindparam(skip=skip, page_size=page_size)
 
     except Exception as e:
         logger.error(

@@ -274,22 +274,25 @@ async def get_all_roles(page: int, page_size: int, authorization: str = Header(N
             for row in permissions:
                 role_perm_map[row["role_id"]].append(row["permission_name"])
             async with Session() as session:
-                user_count_stmt = (
-                    select(UserRoleMap.role_id, func.count(UserRoleMap.id))
-                    .where(UserRoleMap.role_id.in_(role_ids))
-                    .group_by(UserRoleMap.role_id)
+                from sqlalchemy import text
+                user_count_stmt = text(
+                    "SELECT team_role_map.role_id, COUNT(DISTINCT team_role_map.user_id) "
+                    "FROM team_role_map "
+                    "WHERE team_role_map.role_id = ANY(:role_ids) AND team_role_map.is_deleted = false "
+                    "GROUP BY team_role_map.role_id"
                 )
-                user_count_res = await session.execute(user_count_stmt)
-                user_count_map = {r[0]: r[1] for r in user_count_res.all()}
+                user_count_res = await session.execute(user_count_stmt, {"role_ids": role_ids})
+                user_count_map = {r[0]: r[1] for r in user_count_res.fetchall()}
 
                 # Team count mapping
-                team_count_stmt = (
-                    select(UserTeamRoleMap.role_id, func.count(UserTeamRoleMap.team_id))
-                    .where(UserTeamRoleMap.role_id.in_(role_ids))
-                    .group_by(UserTeamRoleMap.role_id)
+                team_count_stmt = text(
+                    "SELECT team_role_map.role_id, COUNT(DISTINCT team_role_map.team_id) "
+                    "FROM team_role_map "
+                    "WHERE team_role_map.role_id = ANY(:role_ids) AND team_role_map.is_deleted = false "
+                    "GROUP BY team_role_map.role_id"
                 )
-                team_count_res = await session.execute(team_count_stmt)
-                team_count_map = {r[0]: r[1] for r in team_count_res.all()}
+                team_count_res = await session.execute(team_count_stmt, {"role_ids": role_ids})
+                team_count_map = {r[0]: r[1] for r in team_count_res.fetchall()}
 
                 # Fetch updated_by user names
                 updater_ids = list(
@@ -333,8 +336,10 @@ async def get_all_roles(page: int, page_size: int, authorization: str = Header(N
                     "data": data,
                 }
         return "not found"
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         logger.error(
             f"Error while retrieving users get_all_roles(): {str(e)} \n {stack_trace}"
         )
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise HTTPException(status_code=500, detail="Internal server error")

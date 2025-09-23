@@ -58,10 +58,12 @@ def get_team_members_query(teams):
 
 def get_team_roles_query(teams):
     try:
-        return (
-            select(UserTeamRoleMap.team_id, Roles.id, Roles.role_name, Roles.description)
-            .join(Roles, Roles.id == UserTeamRoleMap.role_id)
-            .where(UserTeamRoleMap.team_id.in_(teams))
+        from sqlalchemy import text
+        team_ids_str = ','.join(map(str, teams))
+        return text(
+            f"SELECT team_role_map.team_id, user_roles.id, user_roles.role_name, user_roles.description "
+            f"FROM team_role_map JOIN user_roles ON user_roles.id = team_role_map.role_id "
+            f"WHERE team_role_map.team_id IN ({team_ids_str})"
         )
 
     except Exception as e:
@@ -75,11 +77,13 @@ def get_team_roles_query(teams):
     
 def get__role_info_by_permission_query(teams):
     try:
-        return (
-        select(UserRoleMap.role_id, Permissions.permission_name)
-        .join(Permissions, Permissions.id == UserRoleMap.permission_id)
-        .where(UserRoleMap.role_id.in_(teams))
-    )
+        from sqlalchemy import text
+        team_ids_str = ','.join(map(str, teams))
+        return text(
+            f"SELECT role_permission_map.role_id, user_permissions.permission_name "
+            f"FROM role_permission_map JOIN user_permissions ON user_permissions.id = role_permission_map.permission_id "
+            f"WHERE role_permission_map.role_id IN ({team_ids_str})"
+        )
 
     except Exception as e:
         logger.error(

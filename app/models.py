@@ -210,7 +210,7 @@ class TestResults(Base):
     __tablename__ = 'testresults'
 
     id = Column(Integer, primary_key=True, index=True)
-    test_date =Column(Date),
+    test_date = Column(Date)
     customer_id = Column(String(50))
     serial_number = Column(String(50))
     gwr = Column(String(50))

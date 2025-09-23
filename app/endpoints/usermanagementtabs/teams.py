@@ -87,7 +87,10 @@ async def get_all_teams(page: int, page_size: int, authorization: str = Header(N
                     {"team_id": team_id, "role_id": role_id, "role_name": role_name, "description": description},
                 )
 
-            permission_by_role = await get_role_info_by_permission(role_ids)
+            if role_ids:
+                permission_by_role = await get_role_info_by_permission(role_ids)
+            else:
+                permission_by_role = {}
 
             updater_id = [team.updated_by for team in teams if team.updated_by]
 
@@ -108,8 +111,11 @@ async def get_all_teams(page: int, page_size: int, authorization: str = Header(N
                     roles_output.append({"roleName" : role["role_name"], "roleId": role["role_id"], "description": role["description"]})
                     role_ids.add(role["role_id"])
 
-                permission_by_role = await get_role_info_by_permission(role_ids)
-                permission_length = len(permission_by_role)
+                if role_ids:
+                    permission_by_role = await get_role_info_by_permission(role_ids)
+                    permission_length = len(permission_by_role)
+                else:
+                    permission_length = 0
 
                 data.append(
                     {
@@ -137,9 +143,11 @@ async def get_all_teams(page: int, page_size: int, authorization: str = Header(N
             return {"page": page, "page_size": page_size, "total": total, "data": data}
 
         return {"message": "user not found"}
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         logger.error(f"Error while retrieving users: {str(e)} \n {stack_trace}")
-    raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.get("/teams/{team_id}")
@@ -159,30 +167,32 @@ async def get_team_details(team_id: int, authorization: str = Header(None)):
                 if not team:
                     return {"message": "team not found"}
 
-                    # Get team role mappings
+                    # Get team role mappings using raw SQL
+                from sqlalchemy import text
                 team_roles_q = await session.execute(
-                    select(Roles)
-                    .distinct()
-                    .join(UserTeamRoleMap, Roles.id == UserTeamRoleMap.role_id)
-                    .where(UserTeamRoleMap.team_id == team.id)
+                    text("SELECT user_roles.id, user_roles.role_name, user_roles.description, user_roles.is_deleted "
+                         "FROM team_role_map JOIN user_roles ON user_roles.id = team_role_map.role_id "
+                         "WHERE team_role_map.team_id = :team_id"),
+                    {"team_id": team.id}
                 )
-                team_roles = team_roles_q.scalars().all()
+                team_roles = team_roles_q.fetchall()
 
                 team_roles_data = []
                 for role in team_roles:
                     permissions_q = await session.execute(
-                        select(Permissions.permission_name)
-                        .join(UserRoleMap, Permissions.id == UserRoleMap.permission_id)
-                        .where(UserRoleMap.role_id == role.id)
+                        text("SELECT user_permissions.permission_name "
+                             "FROM role_permission_map JOIN user_permissions ON user_permissions.id = role_permission_map.permission_id "
+                             "WHERE role_permission_map.role_id = :role_id"),
+                        {"role_id": role[0]}
                     )
-                    permissions = [p[0] for p in permissions_q.all()]
+                    permissions = [p[0] for p in permissions_q.fetchall()]
 
                     team_roles_data.append(
                         {
-                            "roleId": role.id,
-                            "roleName": role.role_name,
-                            "description": role.description,
-                            "status": ("active" if not role.is_deleted else "inactive"),
+                            "roleId": role[0],
+                            "roleName": role[1],
+                            "description": role[2],
+                            "status": ("active" if not role[3] else "inactive"),
                             "permissionsList": permissions,
                         }
                     )
@@ -218,22 +228,23 @@ async def get_team_details(team_id: int, authorization: str = Header(None)):
 
                 # Get team permissions (from all roles in the team)
                 team_permissions_q = await session.execute(
-                    select(Permissions)
-                    .join(UserRoleMap, Permissions.id == UserRoleMap.permission_id)
-                    .join(Roles, Roles.id == UserRoleMap.role_id)
-                    .join(UserTeamRoleMap, UserTeamRoleMap.role_id == Roles.id)
-                    .where(UserTeamRoleMap.team_id == team.id)
+                    text("SELECT DISTINCT user_permissions.id, user_permissions.permission_name, user_permissions.description, user_permissions.is_deleted, user_permissions.category "
+                         "FROM team_role_map "
+                         "JOIN role_permission_map ON role_permission_map.role_id = team_role_map.role_id "
+                         "JOIN user_permissions ON user_permissions.id = role_permission_map.permission_id "
+                         "WHERE team_role_map.team_id = :team_id"),
+                    {"team_id": team.id}
                 )
-                permission_objs = team_permissions_q.scalars().all()
+                permission_objs = team_permissions_q.fetchall()
 
                 unique_permissions = {}
                 for perm in permission_objs:
-                    unique_permissions[perm.permission_name] = {
-                        "permissionsId": perm.id,
-                        "permissionsName": perm.permission_name,
-                        "description": perm.description,
-                        "status": "active" if not perm.is_deleted else "inactive",
-                        "category": perm.category,
+                    unique_permissions[perm[1]] = {
+                        "permissionsId": perm[0],
+                        "permissionsName": perm[1],
+                        "description": perm[2],
+                        "status": "active" if not perm[3] else "inactive",
+                        "category": perm[4],
                     }
                 updated_user_name = await session.execute(
                     select(Users.ldap_id).where(Users.id == team.updated_by)
@@ -258,9 +269,11 @@ async def get_team_details(team_id: int, authorization: str = Header(None)):
                 return {"teams": teams_data}
 
         return {"message": "user not found"}
+    except HTTPException as http_exc:
+        raise http_exc
     except Exception as e:
         logger.error(f"Error while retrieving users: {str(e)} \n {stack_trace}")
-    raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 @router.post("/teams")

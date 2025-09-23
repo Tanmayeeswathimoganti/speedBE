@@ -12,7 +12,7 @@ from app.models_definitions.roles import Roles
 Base = declarative_base()
 
 class RolePermissionMap(Base):
-    __tablename__ = 'user_role_permission_map'
+    __tablename__ = 'role_permission_map'
     
     id = Column(Integer, primary_key=True, index=True,  autoincrement=True)
     role_id = Column(Integer,ForeignKey(Roles.id), nullable=False)

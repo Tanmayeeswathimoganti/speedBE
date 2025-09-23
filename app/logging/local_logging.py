@@ -17,7 +17,7 @@ level_map = {
 
 
 class MyLogger:
-    def __init__(self, logger_name, log_file, level=level_map.get(log_level), max_bytes=10240000, backup_count=10):
+    def __init__(self, logger_name, log_file, level=level_map.get(log_level, logging.DEBUG), max_bytes=10240000, backup_count=10):
         self.logger = logging.getLogger(logger_name)
         self.logger.setLevel(level)
 

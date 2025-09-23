@@ -37,7 +37,6 @@ settings = URL.create(
 
 engine = create_async_engine(settings, echo=True, future=True)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-stack_trace = traceback.format_exc()
 
 Session = sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -59,21 +58,21 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 async def local_authentication(username, password):
     async with Session() as session:
         try:
-            query = select(User.password).where(User.username == username)
+            query = select(Users.password).where(Users.ldap_id == username)
             result = await session.execute(query)
             hashed_password = result.scalar_one_or_none()
             if hashed_password is None:
-                logger.error(f"User not found: {username}\n{stack_trace}")
+                logger.error(f"User not found: {username}")
                 raise HTTPException(status_code=404, detail="User not found")
             if not verify_password(password, hashed_password):
                 logger.info(f"Authentication Failed")
                 raise HTTPException(status_code=403, detail="Not Authenticated")
             return True
+        except HTTPException:
+            raise
         except Exception as e:
-            logger.error(f"Database error while getting userdata for username {username}."
-                         f"Exception: {str(e)}\n{stack_trace}")
-            raise HTTPException(status_code=500,
-                                detail=f"Database error while getting userdata for username {username}.")
+            logger.error(f"Database error while getting userdata for username {username}. Exception: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
 
 def generate_daily_query(time_zone):
@@ -361,7 +360,7 @@ async def get_distinct_values(column, test_type=None):
 async def fetch_user_filters(user_id):
     async with Session() as session:
         try:
-            result = await session.execute(select(User).filter(User.ldap_id == user_id))
+            result = await session.execute(select(Users).filter(Users.ldap_id == user_id))
             user = result.scalars().first()
 
             if not user:
@@ -381,7 +380,7 @@ async def fetch_user_filters(user_id):
 async def add_or_update_user_filters(user_id, filters_request):
     async with Session() as session:
         try:
-            result = await session.execute(select(User).filter(User.ldap_id == user_id))
+            result = await session.execute(select(Users).filter(Users.ldap_id == user_id))
             user = result.scalars().first()
 
             if not user:
@@ -679,7 +678,7 @@ async def get_metrics(user_id: str, client_ip: str = None, start_time: int = Non
 async def delete_user_filters(user_id: str):
     async with Session() as session:
         try:
-            stmt = select(User).where(User.username == user_id)
+            stmt = select(User).where(User.ldap_id == user_id)
             result = await session.execute(stmt)
             user = result.scalars().first()
 
@@ -689,7 +688,7 @@ async def delete_user_filters(user_id: str):
             if not user.filters:
                 raise HTTPException(status_code=400, detail=f"No filters to delete")
 
-            update_stmt = update(User).where(User.username == user_id).values(filters=None)
+            update_stmt = update(User).where(User.ldap_id == user_id).values(filters=None)
 
             await session.execute(update_stmt)
 
